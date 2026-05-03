@@ -1,0 +1,71 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // 1. Users Collection
+    match /users/{userId} {
+      function isValidUser(data) {
+        return data.depositedBalance is number &&
+               data.earnedBalance is number &&
+               data.points is number &&
+               data.rouletteTurns is number &&
+               data.freeSpinsToday is number &&
+               (data.lastSpinDate == null || data.lastSpinDate is string) &&
+               data.uid == request.auth.uid;
+      }
+
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(request.resource.data) && 
+                      request.resource.data.depositedBalance == 0 &&
+                      request.resource.data.earnedBalance == 0 &&
+                      request.resource.data.points == 0;
+      
+      allow update: if isOwner(userId) && isValidUser(request.resource.data) && (
+        // Action: Update game progress/points/reset
+        request.resource.data.diff(resource.data).affectedKeys().hasAny(['rouletteTurns', 'lastRouletteAt', 'points', 'earnedBalance', 'updatedAt', 'freeSpinsToday', 'lastSpinDate']) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rouletteTurns', 'lastRouletteAt', 'points', 'earnedBalance', 'updatedAt', 'freeSpinsToday', 'lastSpinDate'])
+        ||
+        // Action: Record payment
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['depositedBalance', 'updatedAt', 'points'])
+      );
+    }
+
+    // 2. Transactions Collection
+    match /transactions/{id} {
+      function isValidTransaction(data) {
+        return data.userId == request.auth.uid &&
+               data.amount is number &&
+               data.amount > 0 &&
+               data.type in ['deposit', 'withdrawal'] &&
+               data.status in ['pending', 'completed'] &&
+               data.createdAt == request.time;
+      }
+
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidTransaction(request.resource.data);
+    }
+
+    // 3. Trivia Collection (Public Read, No Write)
+    match /trivia/{id} {
+      allow read: if isSignedIn();
+    }
+  }
+}

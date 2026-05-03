@@ -1,0 +1,61 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "User account data including balances and game progress.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "depositedBalance": { "type": "number", "description": "Money deposited via payments." },
+        "earnedBalance": { "type": "number", "description": "Money won in games/roulette." },
+        "points": { "type": "number", "description": "Loyalty points for transfers." },
+        "rouletteTurns": { "type": "number", "description": "Count of turns taken in roulette." },
+        "lastRouletteAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "depositedBalance", "earnedBalance", "points"]
+    },
+    "Transaction": {
+      "title": "Transaction Record",
+      "description": "History of deposits and withdrawals.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "amount": { "type": "number" },
+        "currency": { "type": "string" },
+        "type": { "type": "string", "enum": ["deposit", "withdrawal"] },
+        "status": { "type": "string", "enum": ["pending", "completed", "rejected"] },
+        "method": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "amount", "type", "status", "createdAt"]
+    },
+    "Trivia": {
+      "title": "Trivia Question",
+      "description": "Questions for the Cultura General quiz.",
+      "type": "object",
+      "properties": {
+        "category": { "type": "string" },
+        "question": { "type": "string" },
+        "options": { "type": "array" },
+        "correctIndex": { "type": "number" },
+        "difficulty": { "type": "string" }
+      },
+      "required": ["category", "question", "options", "correctIndex"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles indexed by UID."
+    },
+    "/transactions/{id}": {
+      "schema": "Transaction",
+      "description": "Global transaction history."
+    },
+    "/trivia/{id}": {
+      "schema": "Trivia",
+      "description": "Quiz questions library."
+    }
+  }
+}
